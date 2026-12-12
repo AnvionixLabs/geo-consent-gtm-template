@@ -1,0 +1,83 @@
+# Geo Consent: Consent Mode v2 by region (GTM template)
+
+A Google Tag Manager tag template that sets Google Consent Mode v2 defaults by region, the GTM side of
+[@anvionixlabs/geo-consent](https://github.com/AnvionixLabs/geo-consent)
+([live demo](https://anvionixlabs.github.io/geo-consent/)).
+
+- **Consent first** in the 30 EEA countries, the United Kingdom, Switzerland and Quebec (`CA-QC`): the same list as
+  the package's `CONSENT_REQUIRED_REGIONS`. Add your own regions (for example `IN` or `US-CA`) in a table.
+- **Granted elsewhere**, with the four v2 signals (`ad_storage`, `ad_user_data`, `ad_personalization`,
+  `analytics_storage`).
+- **Unknown region**: optionally ask first when Google cannot place the visitor.
+- **Global Privacy Control**: the ad signals default to denied when the browser sends GPC.
+- **Stored choice**: reads geo-consent's consent cookie (name configurable) and calls `updateConsentState`.
+- Optional `ads_data_redaction` and `url_passthrough`.
+
+> **Not legal advice.** Which regions ask first and what your banner says are your decisions, with your own counsel.
+
+## Install
+
+From the Community Template Gallery (once listed): in GTM, **Templates → Tag Templates → Search Gallery**, search for
+"Geo Consent", then **Add to workspace**.
+
+Manually: download [`template.tpl`](template.tpl), then **Templates → Tag Templates → New → ⋮ → Import**, pick the file
+and **Save**.
+
+## Usage
+
+1. **Tags → New → Tag Configuration →** "Geo Consent: Consent Mode v2 by region".
+2. Settings:
+
+   | Field | Default | Meaning |
+   | --- | --- | --- |
+   | Ask first in the EEA, the UK, Switzerland and Quebec | on | The package's default region list. |
+   | More regions that ask first | empty | ISO 3166-1 or 3166-2 codes, one per row (`IN`, `US-CA`). |
+   | Ask first when Google cannot tell the region | on | The default without a region denies; known countries outside the consent regions are granted. |
+   | Deny the ad signals with Global Privacy Control | on | Reads `navigator.globalPrivacyControl`. |
+   | Consent cookie name | empty | geo-consent's cookie, e.g. `xy_consent` for `cookieNames("xy")`. Empty = not read. |
+   | Wait for update | 500 ms | `wait_for_update` for the defaults. |
+   | Advanced | off | `ads_data_redaction`, `url_passthrough`. |
+
+3. **Triggering:** **Consent Initialization - All Pages**.
+4. Your banner (geo-consent, or your own) sends `gtag('consent', 'update', …)` when the visitor chooses. geo-consent
+   does that for you; with it on the page you can skip its `ConsentDefaults` head script and use this tag instead.
+
+The cookie format it reads is geo-consent's: URI-encoded JSON `{"v":1,"analytics":bool,"ads":bool,"ts":<ms>}`.
+`analytics` maps to `analytics_storage`, `ads` to the three `ad_*` signals. A cookie in another format is ignored.
+
+## What it sends
+
+For a visitor in Germany with no stored choice and no GPC:
+
+```js
+gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted',
+  ad_personalization: 'granted', functionality_storage: 'granted', security_storage: 'granted', wait_for_update: 500 })
+gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied',
+  ad_personalization: 'denied', functionality_storage: 'granted', security_storage: 'granted', wait_for_update: 500,
+  region: ['AT', 'BE', /* … */ 'GB', 'CH', 'CA-QC'] })
+```
+
+Google applies the most specific matching region. With "ask first when unknown" on, the first default denies and a
+second one grants every other known country.
+
+## Permissions
+
+- Accesses consent state: writes `ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`,
+  `functionality_storage`, `security_storage`.
+- Reads cookie values: any (the cookie name is yours to set).
+- Accesses global variables: reads `navigator.globalPrivacyControl`.
+- Writes to the data layer: `ads_data_redaction`, `url_passthrough` (via `gtagSet`).
+
+## Development
+
+`template.tpl` is built from `src/` (`code.js`, `tests.yaml`, the fields and permissions in `build.py`):
+
+```sh
+python3 src/build.py template.tpl
+```
+
+Run the tests in GTM: import the template, open the **Tests** tab, **Run tests**.
+
+## Licence
+
+Apache 2.0, as the Community Template Gallery requires. The geo-consent package itself is MIT.

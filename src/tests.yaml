@@ -1,0 +1,91 @@
+scenarios:
+- name: Consent regions ask first, everywhere else is granted
+  code: |-
+    runCode(mockData);
+    assertThat(calls.length).isEqualTo(2);
+    assertThat(calls[0]).isEqualTo({
+      analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted',
+      functionality_storage: 'granted', security_storage: 'granted', wait_for_update: 500
+    });
+    assertThat(calls[1].analytics_storage).isEqualTo('denied');
+    assertThat(calls[1].ad_user_data).isEqualTo('denied');
+    assertThat(calls[1].region.length).isEqualTo(33);
+    assertThat(calls[1].region.indexOf('DE') >= 0).isTrue();
+    assertThat(calls[1].region.indexOf('CA-QC') >= 0).isTrue();
+    assertApi('updateConsentState').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Global Privacy Control denies the ad signals by default
+  code: |-
+    mock('copyFromWindow', (key) => key === 'navigator.globalPrivacyControl');
+    runCode(mockData);
+    assertThat(calls[0].analytics_storage).isEqualTo('granted');
+    assertThat(calls[0].ad_storage).isEqualTo('denied');
+    assertThat(calls[0].ad_user_data).isEqualTo('denied');
+    assertThat(calls[0].ad_personalization).isEqualTo('denied');
+- name: Extra regions are added to the consent regions
+  code: |-
+    mockData.extraRegions = [{ region: ' in ' }, { region: 'US-CA' }, { region: '' }];
+    runCode(mockData);
+    const region = calls[1].region;
+    assertThat(region.length).isEqualTo(35);
+    assertThat(region[33]).isEqualTo('IN');
+    assertThat(region[34]).isEqualTo('US-CA');
+- name: Only the extra regions when the default list is off
+  code: |-
+    mockData.useDefaultRegions = false;
+    mockData.extraRegions = [{ region: 'IN' }];
+    runCode(mockData);
+    assertThat(calls[1].region).isEqualTo(['IN']);
+- name: Unknown region asks first
+  code: |-
+    mockData.askWhenUnknown = true;
+    runCode(mockData);
+    assertThat(calls.length).isEqualTo(3);
+    assertThat(calls[0].region).isUndefined();
+    assertThat(calls[0].analytics_storage).isEqualTo('denied');
+    assertThat(calls[1].analytics_storage).isEqualTo('granted');
+    assertThat(calls[1].region.indexOf('US') >= 0).isTrue();
+    assertThat(calls[1].region.indexOf('DE') >= 0).isFalse();
+    assertThat(calls[2].region.indexOf('DE') >= 0).isTrue();
+- name: A stored choice updates the consent state
+  code: |-
+    mock('getCookieValues', (name) => name === 'xy_consent' ? ['{"v":1,"analytics":true,"ads":false,"ts":1}'] : []);
+    runCode(mockData);
+    assertApi('updateConsentState').wasCalledWith({
+      analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+      functionality_storage: 'granted', security_storage: 'granted'
+    });
+    assertApi('gtmOnSuccess').wasCalled();
+- name: A cookie in another format is ignored
+  code: |-
+    mock('getCookieValues', () => ['not json']);
+    runCode(mockData);
+    assertApi('updateConsentState').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: No wait_for_update when set to 0
+  code: |-
+    mockData.waitForUpdate = 0;
+    runCode(mockData);
+    assertThat(calls[0].wait_for_update).isUndefined();
+- name: Ads data redaction and URL passthrough
+  code: |-
+    mockData.adsDataRedaction = true;
+    mockData.urlPassthrough = true;
+    runCode(mockData);
+    assertApi('gtagSet').wasCalledWith('ads_data_redaction', true);
+    assertApi('gtagSet').wasCalledWith('url_passthrough', true);
+setup: |-
+  const mockData = {
+    useDefaultRegions: true,
+    extraRegions: [],
+    askWhenUnknown: false,
+    honourGpc: true,
+    cookieName: 'xy_consent',
+    waitForUpdate: 500,
+    adsDataRedaction: false,
+    urlPassthrough: false
+  };
+  const calls = [];
+  mock('setDefaultConsentState', (state) => { calls.push(state); });
+  mock('copyFromWindow', () => undefined);
+  mock('getCookieValues', () => []);
