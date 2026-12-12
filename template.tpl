@@ -23,7 +23,7 @@ ___INFO___
     "id": "github.com_AnvionixLabs",
     "displayName": "Anvionix Labs"
   },
-  "description": "Sets Google Consent Mode v2 defaults by region: consent first in the EEA, UK, Switzerland and Quebec (add your own regions), granted elsewhere, ads off with Global Privacy Control. Applies the visitor's stored choice from the geo-consent cookie. Not legal advice.",
+  "description": "Google Consent Mode v2 defaults by region: ask first in the EEA, UK, Switzerland and Quebec, granted elsewhere, ads off with Global Privacy Control. Applies the stored geo-consent choice.",
   "containerContexts": [
     "WEB"
   ]
@@ -78,7 +78,22 @@ ___TEMPLATE_PARAMETERS___
     "checkboxText": "Deny the ad signals by default when the browser sends Global Privacy Control",
     "simpleValueType": true,
     "defaultValue": true,
-    "help": "Reads navigator.globalPrivacyControl. ad_storage, ad_user_data and ad_personalization default to denied everywhere; analytics is unaffected. A stored choice still wins."
+    "help": "ad_storage, ad_user_data and ad_personalization default to denied everywhere when the signal below is true; analytics is unaffected. A stored choice still wins."
+  },
+  {
+    "type": "TEXT",
+    "name": "gpcSignal",
+    "displayName": "Global Privacy Control signal",
+    "simpleValueType": true,
+    "valueHint": "{{GPC}}",
+    "enablingConditions": [
+      {
+        "paramName": "honourGpc",
+        "paramValue": true,
+        "type": "EQUALS"
+      }
+    ],
+    "help": "Select a JavaScript Variable reading navigator.globalPrivacyControl (Variables > New > JavaScript Variable, Global Variable Name: navigator.globalPrivacyControl). Templates cannot read it themselves."
   },
   {
     "type": "TEXT",
@@ -143,7 +158,6 @@ ___SANDBOXED_JS_FOR_WEB_TEMPLATE___
 const setDefaultConsentState = require('setDefaultConsentState');
 const updateConsentState = require('updateConsentState');
 const getCookieValues = require('getCookieValues');
-const copyFromWindow = require('copyFromWindow');
 const gtagSet = require('gtagSet');
 const JSON = require('JSON');
 const makeNumber = require('makeNumber');
@@ -174,7 +188,8 @@ const extraRegions = (data.extraRegions || [])
   .map((row) => makeString(row.region || '').trim().toUpperCase())
   .filter((code) => code.length > 0);
 const askFirst = (data.useDefaultRegions === false ? [] : DEFAULT_REGIONS).concat(extraRegions);
-const gpc = data.honourGpc !== false && copyFromWindow('navigator.globalPrivacyControl') === true;
+// GTM templates may not read navigator.*: the GPC signal comes from a JavaScript Variable the user selects.
+const gpc = data.honourGpc !== false && (data.gpcSignal === true || data.gpcSignal === 'true');
 const wait = makeNumber(data.waitForUpdate);
 
 /** The four Consent Mode v2 signals plus functionality and security storage, always granted. */
@@ -457,67 +472,6 @@ ___WEB_PERMISSIONS___
   {
     "instance": {
       "key": {
-        "publicId": "access_globals",
-        "versionId": "1"
-      },
-      "param": [
-        {
-          "key": "keys",
-          "value": {
-            "type": 2,
-            "listItem": [
-              {
-                "type": 3,
-                "mapKey": [
-                  {
-                    "type": 1,
-                    "string": "key"
-                  },
-                  {
-                    "type": 1,
-                    "string": "read"
-                  },
-                  {
-                    "type": 1,
-                    "string": "write"
-                  },
-                  {
-                    "type": 1,
-                    "string": "execute"
-                  }
-                ],
-                "mapValue": [
-                  {
-                    "type": 1,
-                    "string": "navigator.globalPrivacyControl"
-                  },
-                  {
-                    "type": 8,
-                    "boolean": true
-                  },
-                  {
-                    "type": 8,
-                    "boolean": false
-                  },
-                  {
-                    "type": 8,
-                    "boolean": false
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "clientAnnotations": {
-      "isEditedByUser": true
-    },
-    "isRequired": true
-  },
-  {
-    "instance": {
-      "key": {
         "publicId": "write_data_layer",
         "versionId": "1"
       },
@@ -568,7 +522,7 @@ scenarios:
     assertApi('gtmOnSuccess').wasCalled();
 - name: Global Privacy Control denies the ad signals by default
   code: |-
-    mock('copyFromWindow', (key) => key === 'navigator.globalPrivacyControl');
+    mockData.gpcSignal = true;
     runCode(mockData);
     assertThat(calls[0].analytics_storage).isEqualTo('granted');
     assertThat(calls[0].ad_storage).isEqualTo('denied');
@@ -639,7 +593,6 @@ setup: |-
   };
   const calls = [];
   mock('setDefaultConsentState', (state) => { calls.push(state); });
-  mock('copyFromWindow', () => undefined);
   mock('getCookieValues', () => []);
 
 

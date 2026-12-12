@@ -4,7 +4,6 @@
 const setDefaultConsentState = require('setDefaultConsentState');
 const updateConsentState = require('updateConsentState');
 const getCookieValues = require('getCookieValues');
-const copyFromWindow = require('copyFromWindow');
 const gtagSet = require('gtagSet');
 const JSON = require('JSON');
 const makeNumber = require('makeNumber');
@@ -35,7 +34,8 @@ const extraRegions = (data.extraRegions || [])
   .map((row) => makeString(row.region || '').trim().toUpperCase())
   .filter((code) => code.length > 0);
 const askFirst = (data.useDefaultRegions === false ? [] : DEFAULT_REGIONS).concat(extraRegions);
-const gpc = data.honourGpc !== false && copyFromWindow('navigator.globalPrivacyControl') === true;
+// GTM templates may not read navigator.*: the GPC signal comes from a JavaScript Variable the user selects.
+const gpc = data.honourGpc !== false && (data.gpcSignal === true || data.gpcSignal === 'true');
 const wait = makeNumber(data.waitForUpdate);
 
 /** The four Consent Mode v2 signals plus functionality and security storage, always granted. */

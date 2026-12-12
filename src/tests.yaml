@@ -16,7 +16,7 @@ scenarios:
     assertApi('gtmOnSuccess').wasCalled();
 - name: Global Privacy Control denies the ad signals by default
   code: |-
-    mock('copyFromWindow', (key) => key === 'navigator.globalPrivacyControl');
+    mockData.gpcSignal = true;
     runCode(mockData);
     assertThat(calls[0].analytics_storage).isEqualTo('granted');
     assertThat(calls[0].ad_storage).isEqualTo('denied');
@@ -87,5 +87,4 @@ setup: |-
   };
   const calls = [];
   mock('setDefaultConsentState', (state) => { calls.push(state); });
-  mock('copyFromWindow', () => undefined);
   mock('getCookieValues', () => []);

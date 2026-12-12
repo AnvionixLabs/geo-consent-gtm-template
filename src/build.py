@@ -37,7 +37,7 @@ info = {
     "displayName": "Geo Consent: Consent Mode v2 by region",
     "categories": ["UTILITY", "ANALYTICS", "ADVERTISING"],
     "brand": {"id": "github.com_AnvionixLabs", "displayName": "Anvionix Labs"},
-    "description": "Sets Google Consent Mode v2 defaults by region: consent first in the EEA, UK, Switzerland and Quebec (add your own regions), granted elsewhere, ads off with Global Privacy Control. Applies the visitor's stored choice from the geo-consent cookie. Not legal advice.",
+    "description": "Google Consent Mode v2 defaults by region: ask first in the EEA, UK, Switzerland and Quebec, granted elsewhere, ads off with Global Privacy Control. Applies the stored geo-consent choice.",
     "containerContexts": ["WEB"],
 }
 
@@ -80,7 +80,16 @@ params = [
         "checkboxText": "Deny the ad signals by default when the browser sends Global Privacy Control",
         "simpleValueType": True,
         "defaultValue": True,
-        "help": "Reads navigator.globalPrivacyControl. ad_storage, ad_user_data and ad_personalization default to denied everywhere; analytics is unaffected. A stored choice still wins.",
+        "help": "ad_storage, ad_user_data and ad_personalization default to denied everywhere when the signal below is true; analytics is unaffected. A stored choice still wins.",
+    },
+    {
+        "type": "TEXT",
+        "name": "gpcSignal",
+        "displayName": "Global Privacy Control signal",
+        "simpleValueType": True,
+        "valueHint": "{{GPC}}",
+        "enablingConditions": [{"paramName": "honourGpc", "paramValue": True, "type": "EQUALS"}],
+        "help": "Select a JavaScript Variable reading navigator.globalPrivacyControl (Variables > New > JavaScript Variable, Global Variable Name: navigator.globalPrivacyControl). Templates cannot read it themselves.",
     },
     {
         "type": "TEXT",
@@ -131,10 +140,6 @@ permissions = [
         "value": {"type": 2, "listItem": [m([("consentType", s(t)), ("read", b(False)), ("write", b(True))]) for t in CONSENT_TYPES]},
     }]),
     perm("get_cookies", [{"key": "cookieAccess", "value": s("any")}]),
-    perm("access_globals", [{
-        "key": "keys",
-        "value": {"type": 2, "listItem": [m([("key", s("navigator.globalPrivacyControl")), ("read", b(True)), ("write", b(False)), ("execute", b(False))])]},
-    }]),
     perm("write_data_layer", [{"key": "keyPatterns", "value": {"type": 2, "listItem": [s("ads_data_redaction"), s("url_passthrough")]}}]),
 ]
 

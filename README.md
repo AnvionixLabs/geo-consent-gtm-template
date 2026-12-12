@@ -33,7 +33,8 @@ and **Save**.
    | Ask first in the EEA, the UK, Switzerland and Quebec | on | The package's default region list. |
    | More regions that ask first | empty | ISO 3166-1 or 3166-2 codes, one per row (`IN`, `US-CA`). |
    | Ask first when Google cannot tell the region | on | The default without a region denies; known countries outside the consent regions are granted. |
-   | Deny the ad signals with Global Privacy Control | on | Reads `navigator.globalPrivacyControl`. |
+   | Deny the ad signals with Global Privacy Control | on | With the next field. |
+   | Global Privacy Control signal | empty | A JavaScript Variable reading `navigator.globalPrivacyControl` (templates cannot read it themselves). |
    | Consent cookie name | empty | geo-consent's cookie, e.g. `xy_consent` for `cookieNames("xy")`. Empty = not read. |
    | Wait for update | 500 ms | `wait_for_update` for the defaults. |
    | Advanced | off | `ads_data_redaction`, `url_passthrough`. |
@@ -65,7 +66,6 @@ second one grants every other known country.
 - Accesses consent state: writes `ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`,
   `functionality_storage`, `security_storage`.
 - Reads cookie values: any (the cookie name is yours to set).
-- Accesses global variables: reads `navigator.globalPrivacyControl`.
 - Writes to the data layer: `ads_data_redaction`, `url_passthrough` (via `gtagSet`).
 
 ## Development
