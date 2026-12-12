@@ -2,5 +2,7 @@ homepage: "https://github.com/AnvionixLabs/geo-consent"
 documentation: "https://github.com/AnvionixLabs/geo-consent-gtm-template#readme"
 versions:
   # Latest version
+  - sha: bc9e723b2e31abf60ef9c4fadcbcbdf989ae7c52
+    changeNotes: Global Privacy Control read through a variable; shorter description.
   - sha: 590f9db5ebe142ebd9d328d8858f227d960b064a
     changeNotes: Initial release.
