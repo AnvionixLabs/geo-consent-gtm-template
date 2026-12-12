@@ -1,0 +1,6 @@
+homepage: "https://github.com/AnvionixLabs/geo-consent"
+documentation: "https://github.com/AnvionixLabs/geo-consent-gtm-template#readme"
+versions:
+  # Latest version
+  - sha: 9cf80bc8cf8b9872d59248281a7e6ccee49fb0e4
+    changeNotes: Initial release.
