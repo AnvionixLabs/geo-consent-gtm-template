@@ -56,6 +56,24 @@ scenarios:
       functionality_storage: 'granted', security_storage: 'granted'
     });
     assertApi('gtmOnSuccess').wasCalled();
+- name: GPC denies advertising a stored choice granted without GPC
+  code: |-
+    mock('getCookieValues', (name) => name === 'xy_consent' ? ['{"v":1,"analytics":true,"ads":true,"ts":1}'] : []);
+    mockData.gpcSignal = true;
+    runCode(mockData);
+    assertApi('updateConsentState').wasCalledWith({
+      analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+      functionality_storage: 'granted', security_storage: 'granted'
+    });
+- name: A grant made with GPC on is kept
+  code: |-
+    mock('getCookieValues', (name) => name === 'xy_consent' ? ['{"v":1,"analytics":true,"ads":true,"gpc":true,"ts":1}'] : []);
+    mockData.gpcSignal = true;
+    runCode(mockData);
+    assertApi('updateConsentState').wasCalledWith({
+      analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted',
+      functionality_storage: 'granted', security_storage: 'granted'
+    });
 - name: A cookie in another format is ignored
   code: |-
     mock('getCookieValues', () => ['not json']);

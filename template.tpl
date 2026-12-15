@@ -101,7 +101,7 @@ ___TEMPLATE_PARAMETERS___
     "displayName": "Consent cookie name",
     "simpleValueType": true,
     "defaultValue": "",
-    "help": "The cookie holding the visitor's choice, as geo-consent writes it: cookieNames(\"xy\") gives xy_consent. Its value is URI-encoded JSON {\"v\":1,\"analytics\":true,\"ads\":false,\"ts\":...}. Leave empty to skip it.",
+    "help": "The cookie holding the visitor's choice, as geo-consent writes it: cookieNames(\"xy\") gives xy_consent. Its value is URI-encoded JSON {\"v\":1,\"analytics\":true,\"ads\":false,\"gpc\":false,\"ts\":...}. Leave empty to skip it.",
     "valueValidators": [
       {
         "type": "REGEX",
@@ -226,12 +226,14 @@ if (askFirst.length) setDefaultConsentState(withDefaults(signals(false, false), 
 if (data.adsDataRedaction) gtagSet('ads_data_redaction', true);
 if (data.urlPassthrough) gtagSet('url_passthrough', true);
 
-// A stored choice always wins: geo-consent's cookie, URI-encoded JSON {"v":1,"analytics":bool,"ads":bool,"ts":ms}.
+// A stored choice wins over the defaults: geo-consent's cookie, URI-encoded JSON
+// {"v":1,"analytics":bool,"ads":bool,"gpc":bool,"ts":ms}. GPC wins over a choice made without it
+// (gpc false or missing): advertising stays denied until the visitor confirms on the banner.
 const cookieName = makeString(data.cookieName || '');
 const values = cookieName ? getCookieValues(cookieName, true) : [];
 if (values && values.length) {
   const stored = JSON.parse(values[0]);
-  if (stored && stored.v === 1) updateConsentState(signals(stored.analytics === true, stored.ads === true));
+  if (stored && stored.v === 1) updateConsentState(signals(stored.analytics === true, stored.ads === true && (!gpc || stored.gpc === true)));
 }
 
 data.gtmOnSuccess();
@@ -562,6 +564,24 @@ scenarios:
       functionality_storage: 'granted', security_storage: 'granted'
     });
     assertApi('gtmOnSuccess').wasCalled();
+- name: GPC denies advertising a stored choice granted without GPC
+  code: |-
+    mock('getCookieValues', (name) => name === 'xy_consent' ? ['{"v":1,"analytics":true,"ads":true,"ts":1}'] : []);
+    mockData.gpcSignal = true;
+    runCode(mockData);
+    assertApi('updateConsentState').wasCalledWith({
+      analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+      functionality_storage: 'granted', security_storage: 'granted'
+    });
+- name: A grant made with GPC on is kept
+  code: |-
+    mock('getCookieValues', (name) => name === 'xy_consent' ? ['{"v":1,"analytics":true,"ads":true,"gpc":true,"ts":1}'] : []);
+    mockData.gpcSignal = true;
+    runCode(mockData);
+    assertApi('updateConsentState').wasCalledWith({
+      analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted',
+      functionality_storage: 'granted', security_storage: 'granted'
+    });
 - name: A cookie in another format is ignored
   code: |-
     mock('getCookieValues', () => ['not json']);

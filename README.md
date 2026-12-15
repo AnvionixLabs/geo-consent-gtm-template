@@ -43,8 +43,11 @@ and **Save**.
 4. Your banner (geo-consent, or your own) sends `gtag('consent', 'update', …)` when the visitor chooses. geo-consent
    does that for you; with it on the page you can skip its `ConsentDefaults` head script and use this tag instead.
 
-The cookie format it reads is geo-consent's: URI-encoded JSON `{"v":1,"analytics":bool,"ads":bool,"ts":<ms>}`.
+The cookie format it reads is geo-consent's: URI-encoded JSON `{"v":1,"analytics":bool,"ads":bool,"gpc":bool,"ts":<ms>}`.
 `analytics` maps to `analytics_storage`, `ads` to the three `ad_*` signals. A cookie in another format is ignored.
+With Global Privacy Control on, `ads` counts only when the choice was made with GPC on (`gpc: true`); an earlier grant
+(`gpc` false or missing, geo-consent before 0.3.0) stays denied until the visitor confirms on geo-consent's banner, as
+geo-consent's own precedence rules do.
 
 ## What it sends
 
