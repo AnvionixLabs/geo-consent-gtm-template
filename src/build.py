@@ -97,7 +97,7 @@ params = [
         "displayName": "Consent cookie name",
         "simpleValueType": True,
         "defaultValue": "",
-        "help": "The cookie holding the visitor's choice, as geo-consent writes it: cookieNames(\"xy\") gives xy_consent. Its value is URI-encoded JSON {\"v\":1,\"analytics\":true,\"ads\":false,\"ts\":...}. Leave empty to skip it.",
+        "help": "The cookie holding the visitor's choice, as geo-consent writes it: cookieNames(\"xy\") gives xy_consent. Its value is URI-encoded JSON {\"v\":1,\"analytics\":true,\"ads\":false,\"gpc\":false,\"ts\":...}. Leave empty to skip it.",
         "valueValidators": [{"type": "REGEX", "args": ["^[A-Za-z0-9_.-]*$"]}],
     },
     {
