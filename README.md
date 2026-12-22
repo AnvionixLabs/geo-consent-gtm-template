@@ -11,6 +11,10 @@ A Google Tag Manager tag template that sets Google Consent Mode v2 defaults by r
 - **Unknown region**: optionally ask first when Google cannot place the visitor.
 - **Global Privacy Control**: the ad signals default to denied when the browser sends GPC.
 - **Stored choice**: reads geo-consent's consent cookie (name configurable) and calls `updateConsentState`.
+- **Policy version**: with geo-consent's `policyVersion`, a choice made under another version keeps only its
+  refusals, so the banner asks again where consent comes first.
+- **Your own reading of the location**: optionally reads geo-consent's location cookie, so a visitor your server
+  places in a consent region is denied by default even when Google places them elsewhere (a VPN, a carrier).
 - Optional `ads_data_redaction` and `url_passthrough`.
 
 > **Not legal advice.** Which regions ask first and what your banner says are your decisions, with your own counsel.
@@ -36,6 +40,8 @@ and **Save**.
    | Deny the ad signals with Global Privacy Control | on | With the next field. |
    | Global Privacy Control signal | empty | A JavaScript Variable reading `navigator.globalPrivacyControl` (templates cannot read it themselves). |
    | Consent cookie name | empty | geo-consent's cookie, e.g. `xy_consent` for `cookieNames("xy")`. Empty = not read. |
+   | Consent policy version | empty | geo-consent's `policyVersion`. A choice under another version (or none) keeps only its refusals. |
+   | Location cookie name | empty | geo-consent's location cookie, e.g. `xy_geo`. In a consent region (or unreadable, with "ask first when unknown"): denied everywhere by default. Missing: Google's reading decides. |
    | Wait for update | 500 ms | `wait_for_update` for the defaults. |
    | Advanced | off | `ads_data_redaction`, `url_passthrough`. |
 
@@ -43,7 +49,8 @@ and **Save**.
 4. Your banner (geo-consent, or your own) sends `gtag('consent', 'update', …)` when the visitor chooses. geo-consent
    does that for you; with it on the page you can skip its `ConsentDefaults` head script and use this tag instead.
 
-The cookie format it reads is geo-consent's: URI-encoded JSON `{"v":1,"analytics":bool,"ads":bool,"gpc":bool,"ts":<ms>}`.
+The cookie format it reads is geo-consent's: URI-encoded JSON `{"v":1,"analytics":bool,"ads":bool,"gpc":bool,"pv":"…","ts":<ms>}`
+(`pv` only with a policy version).
 `analytics` maps to `analytics_storage`, `ads` to the three `ad_*` signals. A cookie in another format is ignored.
 With Global Privacy Control on, `ads` counts only when the choice was made with GPC on (`gpc: true`); an earlier grant
 (`gpc` false or missing, geo-consent before 0.3.0) stays denied until the visitor confirms on geo-consent's banner, as
@@ -64,11 +71,14 @@ gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', 
 Google applies the most specific matching region. With "ask first when unknown" on, the first default denies and a
 second one grants every other known country.
 
+With the location cookie set to `DE` (your server's reading), only one default is sent, denied, with no region: a
+granted default for the country Google sees would otherwise win over it.
+
 ## Permissions
 
 - Accesses consent state: writes `ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`,
   `functionality_storage`, `security_storage`.
-- Reads cookie values: any (the cookie name is yours to set).
+- Reads cookie values: any (the consent and location cookie names are yours to set).
 - Writes to the data layer: `ads_data_redaction`, `url_passthrough` (via `gtagSet`).
 
 ## Development
