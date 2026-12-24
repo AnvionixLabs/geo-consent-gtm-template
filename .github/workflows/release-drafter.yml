@@ -24,8 +24,6 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: main
       - name: Label from the title
         env:
           GH_TOKEN: ${{ github.token }}
