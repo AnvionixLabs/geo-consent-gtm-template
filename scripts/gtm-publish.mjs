@@ -12,6 +12,15 @@ export const CONTAINER_NAME = "geo-consent template CI test"
 const WORKSPACE = "template test"
 const TAG = "Geo Consent (test)"
 const GPC = "GPC"
+// The API refuses names with a colon ("displayName: This field is invalid"), which Tag Manager's own import and the
+// gallery accept. The test's copy gets a plain name; nothing else in it differs from template.tpl.
+const TEMPLATE_NAME = "Geo Consent CI"
+export function plainName(template) {
+  const name = JSON.stringify(parseTemplate(template).info.displayName)
+  const parts = template.split(`"displayName": ${name}`)
+  if (parts.length !== 2) throw new Error("template.tpl: its display name should be there once")
+  return parts.join(`"displayName": ${JSON.stringify(TEMPLATE_NAME)}`)
+}
 // "Consent Initialization - All Pages", built into every web container.
 const CONSENT_INITIALIZATION = "2147479572"
 /** The settings gtm-browser.mjs expects. */
@@ -90,8 +99,8 @@ export async function publish({ api, account, container, publicId, template, lab
 
   const text = (key, value) => ({ type: "template", key, value })
   const saved = await put("templates", await list(`${inside}/templates`, "template"), "templateId", {
-    name: parseTemplate(template).info.displayName,
-    templateData: template,
+    name: TEMPLATE_NAME,
+    templateData: plainName(template),
   })
   await put("variables", await list(`${inside}/variables`, "variable"), "variableId", {
     name: GPC,

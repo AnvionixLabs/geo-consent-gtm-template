@@ -35,6 +35,7 @@ gcloud iam workload-identity-pools providers create-oidc geo-consent-template --
   --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
   --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.environment == 'gtm-test' && (assertion.ref == 'refs/heads/main' || assertion.ref.startsWith('refs/tags/v'))"
 
+# PERMISSION_DENIED just after creating the project: wait a minute and run the two commands above again.
 NUMBER=$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')
 ACCOUNT="gtm-template-test@$PROJECT.iam.gserviceaccount.com"
 gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJECT" \
@@ -46,9 +47,23 @@ The service account gets no role on the project, and no key is created.
 
 ## 3. Let the service account into the test container
 
-Tag Manager → **Admin → Container → User Management → + → Add users**: the service account's address
-(`echo "$ACCOUNT"`), container permission **Publish**. Leave the account permission at **User**, not Administrator,
-and give it no other container.
+Tag Manager's own screen refuses a new service account ("This email doesn't match a Google Account"), so add it with
+the API. Open [user_permissions.create](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts.user_permissions/create)
+→ **Try it!**, signed in as an administrator of the Tag Manager account:
+
+- `parent`: `accounts/ACCOUNT_ID`
+- the request body, with the service account's address (`echo "$ACCOUNT"`):
+
+```json
+{
+  "emailAddress": "gtm-template-test@PROJECT.iam.gserviceaccount.com",
+  "accountAccess": { "permission": "user" },
+  "containerAccess": [{ "containerId": "CONTAINER_ID", "permission": "publish" }]
+}
+```
+
+**Execute**, allow it, and look for `200`. Name no other container and never use `admin`. You can take the page's own
+access back afterwards under [Google Account → connections](https://myaccount.google.com/connections).
 
 ## 4. GitHub
 
