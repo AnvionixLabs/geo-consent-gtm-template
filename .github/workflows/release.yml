@@ -1,0 +1,103 @@
+name: Release
+
+# Publishing the draft release (Release Drafter) ships its commit to the Community Template Gallery: the checks and
+# the Tag Manager test run on that commit, and only then metadata.yaml gets it as the newest version.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An already published release to ship (vX.Y.Z)
+        type: string
+        required: true
+      without_gtm_test:
+        description: Ship without the real Tag Manager test (you ran "Run tests" in Tag Manager by hand)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        name: The release's commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::The release's tag must be vX.Y.Z"; exit 1; }
+          state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+          [ "$state" = "false false" ] || { echo "::error::$TAG is a draft or a pre-release"; exit 1; }
+          sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          printf 'sha=%s\ntag=%s\n' "$sha" "$TAG" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: commit
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.commit.outputs.sha }}
+
+  gtm:
+    needs: commit
+    if: ${{ !inputs.without_gtm_test }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/gtm-test.yml
+    with:
+      ref: ${{ needs.commit.outputs.sha }}
+
+  gallery:
+    needs: [commit, checks, gtm]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && (needs.gtm.result == 'success' || needs.gtm.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tested in Tag Manager, or told to go without
+        env:
+          TESTED: ${{ needs.gtm.outputs.tested }}
+          WITHOUT: ${{ inputs.without_gtm_test }}
+          TAG: ${{ needs.commit.outputs.tag }}
+        run: |
+          if [ "$TESTED" = yes ]; then exit 0; fi
+          if [ "$WITHOUT" = true ]; then echo "::warning::$TAG ships without the Tag Manager test"; exit 0; fi
+          echo "::error::The Tag Manager test is not set up yet (docs/setup.md), so $TAG is not in the gallery. Set it up and re-run, or run the Release workflow by hand with this tag and 'Ship without the real Tag Manager test' ticked."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: The new version on top of metadata.yaml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.commit.outputs.sha }}
+          TAG: ${{ needs.commit.outputs.tag }}
+        run: |
+          NOTES=$(gh release view "$TAG" --json body --jq .body) node scripts/metadata.mjs add "$SHA"
+          if git diff --quiet metadata.yaml; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "metadata.yaml: $TAG" metadata.yaml
+          git push origin HEAD:main || { echo "::error::Could not push metadata.yaml to main (did main move, or does a rule block it?): re-run this job"; exit 1; }

@@ -1,0 +1,93 @@
+name: Tag Manager test
+
+# Puts the template in a real Tag Manager TEST container, publishes it there and checks the consent state in a
+# browser. After a merge, by hand, or from release.yml; never on pull requests. Off until docs/setup.md is done.
+on:
+  push:
+    branches: [main]
+    paths: [template.tpl, scripts/gtm-*.mjs, .github/workflows/gtm-test.yml]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to test
+        type: string
+        required: true
+    outputs:
+      tested:
+        description: '"yes" once the real test passed; empty while it is not set up'
+        value: ${{ jobs.test.outputs.tested }}
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.variables.outputs.ready }}
+    steps:
+      - id: variables
+        env:
+          READY: ${{ vars.GTM_TEST_ACCOUNT_ID && vars.GTM_TEST_CONTAINER_ID && vars.GTM_TEST_PUBLIC_ID && vars.GCP_WIF_PROVIDER && vars.GCP_SERVICE_ACCOUNT && 'yes' || 'no' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          if [ "$READY" = no ]; then
+            echo "::notice::Tag Manager test: not set up yet (docs/setup.md), skipped"
+            echo "Tag Manager test: **not set up yet**, skipped. See docs/setup.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  test:
+    needs: setup
+    if: needs.setup.outputs.ready == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: gtm-test
+    outputs:
+      tested: ${{ steps.browser.outputs.tested }}
+    # One test container: one run at a time.
+    concurrency:
+      group: gtm-test-container
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      # Workload Identity Federation: no stored key; a token for Tag Manager only, for 15 minutes.
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: false
+          token_format: access_token
+          access_token_lifetime: 900s
+          access_token_scopes: >-
+            https://www.googleapis.com/auth/tagmanager.edit.containers,
+            https://www.googleapis.com/auth/tagmanager.edit.containerversions,
+            https://www.googleapis.com/auth/tagmanager.publish
+      - id: publish
+        name: Publish the template in the test container
+        env:
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          ACCOUNT_ID: ${{ vars.GTM_TEST_ACCOUNT_ID }}
+          CONTAINER_ID: ${{ vars.GTM_TEST_CONTAINER_ID }}
+          PUBLIC_ID: ${{ vars.GTM_TEST_PUBLIC_ID }}
+          LABEL: Run ${{ github.run_id }}.${{ github.run_attempt }}
+        run: node scripts/gtm-publish.mjs
+      - id: browser
+        name: The consent state in a browser
+        env:
+          PUBLIC_ID: ${{ vars.GTM_TEST_PUBLIC_ID }}
+          VERSION: ${{ steps.publish.outputs.version }}
+        run: node scripts/gtm-browser.mjs && echo "tested=yes" >> "$GITHUB_OUTPUT"

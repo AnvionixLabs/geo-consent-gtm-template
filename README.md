@@ -83,13 +83,31 @@ granted default for the country Google sees would otherwise win over it.
 
 ## Development
 
-`template.tpl` is built from `src/` (`code.js`, `tests.yaml`, the fields and permissions in `build.py`):
+`template.tpl` is built from `src/` (`code.js`, `tests.yaml`, the fields and permissions in `build.py`): change those,
+never the built file. With Node 24, pnpm and Python 3:
 
 ```sh
-python3 src/build.py template.tpl
+pnpm install
+pnpm build     # src/ → template.tpl
+pnpm check     # everything a pull request is checked for
 ```
 
-Run the tests in GTM: import the template, open the **Tests** tab, **Run tests**.
+A pull request is checked for:
+
+- `template.tpl` is what `src/` builds, and `metadata.yaml` is what the gallery needs.
+- The scenarios in `src/tests.yaml` pass in a small stand-in for Tag Manager's sandbox (`scripts/sandbox.mjs`), which
+  knows only the APIs the template uses and its permissions, and the code uses only JavaScript the sandbox has. To use
+  another API, add it there.
+- The template and the latest `@anvionixlabs/geo-consent` treat some 58,000 combinations of location, stored choice,
+  policy version and Global Privacy Control alike (`scripts/compare.mjs`).
+
+After a merge the template is also published in a real Tag Manager test container and checked in a browser, once
+[docs/setup.md](docs/setup.md) is done. To run the scenarios in Tag Manager by hand: import the template, open the
+**Tests** tab, **Run tests**.
+
+**Releasing.** Merged pull requests collect in a draft release. Publishing it runs all of the above on that commit and
+then puts it on top of `metadata.yaml`, with the release's notes as the change notes; the gallery follows in two to
+three days. Don't edit `metadata.yaml` by hand.
 
 ## Licence
 

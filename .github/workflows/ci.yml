@@ -1,0 +1,52 @@
+name: CI
+
+# Every pull request, forks included: no secrets, read-only. release.yml runs the same on the released commit.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          # The whole history: metadata.yaml names older commits.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: template.tpl is what src/ builds
+        run: pnpm check:build
+      - name: The template's scenarios, in a stand-in for Tag Manager's sandbox
+        if: ${{ !cancelled() }}
+        run: pnpm check:scenarios
+      - name: metadata.yaml is what the gallery needs
+        if: ${{ !cancelled() }}
+        run: pnpm check:metadata
+      - name: The checks themselves catch mistakes
+        if: ${{ !cancelled() }}
+        run: pnpm check:scripts
+      - name: The template does what the latest npm package does
+        if: ${{ !cancelled() }}
+        run: pnpm check:package
