@@ -2,5 +2,8 @@ homepage: "https://github.com/AnvionixLabs/geo-consent"
 documentation: "https://github.com/AnvionixLabs/geo-consent-gtm-template#readme"
 versions:
   # Latest version
+  - sha: eb176df242310a9e8e3586aaa0b635b32abb2b74
+    changeNotes: Consent policy version (asks again after a policy change), the app's own location cookie, and Global Privacy Control over an earlier grant.
+  # Older versions
   - sha: bc9e723b2e31abf60ef9c4fadcbcbdf989ae7c52
     changeNotes: Initial release.
