@@ -49,7 +49,5 @@ jobs:
         run: |
           for pr in $(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[].number'); do bash .github/scripts/label-pr.sh "$pr"; done
       - uses: release-drafter/release-drafter@v7
-        with:
-          disable-autolabeler: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
