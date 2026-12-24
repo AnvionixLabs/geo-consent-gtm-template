@@ -1,0 +1,22 @@
+{
+  "name": "geo-consent-gtm-template",
+  "private": true,
+  "description": "The checks of the Geo Consent GTM template. Tag Manager uses only template.tpl, metadata.yaml and LICENSE.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "build": "python3 src/build.py template.tpl",
+    "check": "pnpm check:build && pnpm check:scenarios && pnpm check:metadata && pnpm check:scripts && pnpm check:package",
+    "check:build": "python3 src/build.py .built.tpl && git diff --no-index --exit-code template.tpl .built.tpl",
+    "check:scenarios": "node scripts/scenarios.mjs",
+    "check:metadata": "node scripts/metadata.mjs check",
+    "check:scripts": "node --test test/scenarios.test.mjs test/release.test.mjs",
+    "check:package": "npm install --prefix .package --no-save --no-audit --no-fund --ignore-scripts @anvionixlabs/geo-consent@latest && node scripts/compare.mjs .package/node_modules/@anvionixlabs/geo-consent && node --test test/compare.test.mjs"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2",
+    "playwright": "^1.66.1",
+    "yaml": "^2.9.1"
+  }
+}

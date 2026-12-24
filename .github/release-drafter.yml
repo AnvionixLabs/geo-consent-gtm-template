@@ -1,0 +1,38 @@
+# Release Drafter (.github/workflows/release-drafter.yml): keeps a draft GitHub Release of the PRs
+# merged into main since the last release. Publishing the draft release ships a version to the gallery:
+# .github/workflows/release.yml checks that commit and then puts it on top of metadata.yaml.
+# PRs are labelled from their conventional-commit title (autolabeler below): `feat:` is a minor
+# release, `fix:` and the rest a patch, `feat!:` or "BREAKING CHANGE" in the body a major one.
+name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+tag-prefix: 'v'
+categories:
+  - title: 'Features'
+    labels: ['feature', 'enhancement']
+  - title: 'Fixes'
+    labels: ['fix', 'bug']
+  - title: 'Maintenance'
+    labels: ['chore', 'docs', 'documentation', 'ci', 'dependencies']
+change-template: '- $TITLE (#$NUMBER)'
+change-title-escapes: '\<*_&'
+version-resolver:
+  major:
+    labels: ['major', 'breaking']
+  minor:
+    labels: ['minor', 'feature', 'enhancement']
+  default: patch
+exclude-labels: ['skip-changelog']
+autolabeler:
+  - label: 'enhancement'
+    title: ['/^feat(\(.+\))?!?:/i']
+  - label: 'bug'
+    title: ['/^fix(\(.+\))?!?:/i']
+  - label: 'documentation'
+    title: ['/^docs(\(.+\))?:/i']
+  - label: 'chore'
+    title: ['/^(chore|refactor|test|ci|build)(\(.+\))?:/i']
+  - label: 'breaking'
+    title: ['/^[a-z]+(\(.+\))?!:/i']
+    body: ['/BREAKING CHANGE/']
+template: |
+  $CHANGES
